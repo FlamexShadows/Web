@@ -242,3 +242,41 @@ html.dark .dropdown-chip.chip-active {
     margin: 0;
   }
 }
+
+/* ==========================================================================
+   5. EVIDENCE INSPECTOR (Closed by default, slides in from the right)
+   ========================================================================== */
+/* Keep the 280ms duration in sync with INSPECTOR_SLIDE_MS in intellens_app.js */
+.inspector-panel {
+  --inspector-width: min(440px, 100vw);
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 40;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: width 280ms ease, visibility 0s linear 280ms;
+}
+.inspector-panel.is-open {
+  width: var(--inspector-width);
+  visibility: visible;
+  transition-delay: 0s;
+}
+.inspector-inner { width: var(--inspector-width); }
+
+/* Desktop: dock beside the workspace instead of overlaying it */
+@media (min-width: 1024px) {
+  .inspector-panel {
+    --inspector-width: 415px;
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 1280px) {
+  .inspector-panel { --inspector-width: 440px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspector-panel { transition: none; }
+}

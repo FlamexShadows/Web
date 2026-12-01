@@ -133,6 +133,10 @@
     let svgZoom = null;
     let svgRoot = null;
     let graphLayer = null;
+    let graphLayoutWidth = 0;         // width the current layout was centered in
+    let graphViewWidth = 0;           // width the current view is centered for
+    let pendingGraphTransform = null; // destination of an in-flight inspector pan
+    const INSPECTOR_SLIDE_MS = 280;
 
     /* ========================================================================
        4. CLIENT-SIDE PARSERS (dataset.txt & CSVs)
@@ -607,9 +611,11 @@
       const svg = d3.select('#networkSvg');
       svgRoot = svg;
       const rect = svg.node().getBoundingClientRect();
-      const width = Math.max(rect.width, 400);
+      const width = Math.max(getGraphTargetWidth(), 400);
       const height = Math.max(rect.height, 360);
+      graphLayoutWidth = graphViewWidth = width;
 
+      svg.interrupt();
       svg.selectAll('*').remove();
 
       const css = getComputedStyle(document.documentElement);
@@ -646,9 +652,12 @@
 
       svgZoom = d3.zoom()
         .scaleExtent([0.25, 3.2])
+        .interpolate(d3.interpolate) // pan straight, without zooming out mid-transition
         .on('zoom', (event) => graphLayer.attr('transform', event.transform));
 
       svg.call(svgZoom);
+      // The rebuilt layer is untransformed, so drop any zoom kept from the last one.
+      svg.property('__zoom', d3.zoomIdentity);
       svg.on('click', (event) => {
         if (event.target === svg.node()) {
           clearHighlight();
@@ -1407,7 +1416,7 @@
       });
 
       document.getElementById('btnResetZoom').addEventListener('click', () => {
-        if (svgRoot && svgZoom) svgRoot.transition().duration(450).call(svgZoom.transform, d3.zoomIdentity);
+        if (svgRoot && svgZoom) svgRoot.transition().duration(450).call(svgZoom.transform, d3.zoomIdentity.translate((graphViewWidth - graphLayoutWidth) / 2, 0));
         document.getElementById('menuGraphTools')?.hidePopover?.();
       });
 
@@ -1476,8 +1485,14 @@
         }, 180);
       });
 
-      document.getElementById('btnCloseInspector').addEventListener('click', () => setInspectorOpen(false));
-      document.getElementById('btnOpenInspector').addEventListener('click', () => setInspectorOpen(true));
+      document.getElementById('btnCloseInspector').addEventListener('click', () => {
+        setInspectorOpen(false);
+        document.getElementById('btnOpenInspector').focus();
+      });
+      document.getElementById('btnOpenInspector').addEventListener('click', () => {
+        setInspectorOpen(true);
+        document.getElementById('btnCloseInspector').focus();
+      });
 
       setupDropdownPopovers();
       renderAll();
@@ -1488,22 +1503,55 @@
       const reopenBtn = document.getElementById('btnOpenInspector');
       if (!panel || !reopenBtn) return;
 
-      const wasOpen = !panel.classList.contains('hidden');
+      const wasOpen = panel.classList.contains('is-open');
       if (wasOpen === isOpen) return;
 
-      panel.classList.toggle('hidden', !isOpen);
+      panel.classList.toggle('is-open', isOpen);
       reopenBtn.classList.toggle('hidden', isOpen);
+      reopenBtn.setAttribute('aria-expanded', String(isOpen));
 
-      requestAnimationFrame(() => {
-        const data = getFilteredData();
-        if (state.activeTab === 'graph') {
-          renderNetworkGraph(data.nodes, data.edges);
-          if (state.selectedItem?.kind === 'node') highlightNodeNeighborhood(state.selectedItem.id);
-          else if (state.selectedItem?.kind === 'edge') highlightSingleEdge(state.selectedItem.id);
-        } else if (state.activeTab === 'timeline') {
-          renderTimelineView(data.timeline);
+      // Next frame, so a selection made in the same click is already in state.
+      requestAnimationFrame(recenterGraphView);
+      setTimeout(() => {
+        if (state.activeTab === 'timeline') renderTimelineView(getFilteredData().timeline);
+      }, INSPECTOR_SLIDE_MS + 20);
+    }
+
+    // Graph width once any inspector slide has finished.
+    function getGraphTargetWidth() {
+      const panel = document.getElementById('inspectorPanel');
+      const total = panel.parentElement.getBoundingClientRect().width;
+      const isDocked = window.matchMedia('(min-width: 1024px)').matches;
+      if (!isDocked || !panel.classList.contains('is-open')) return total;
+      return total - (parseFloat(getComputedStyle(panel).getPropertyValue('--inspector-width')) || 0);
+    }
+
+    // Pan to the new center instead of rebuilding, so layout and zoom are preserved.
+    function recenterGraphView() {
+      if (state.activeTab !== 'graph' || !svgRoot || !svgZoom || !simulation) return;
+      const width = Math.max(getGraphTargetWidth(), 400);
+      const base = pendingGraphTransform || d3.zoomTransform(svgRoot.node());
+      const previousWidth = graphViewWidth;
+      let shift = (width - previousWidth) / 2;
+      graphViewWidth = width;
+
+      // If the selected node was on screen, keep it clear of both edges.
+      const selected = state.selectedItem?.kind === 'node' && simulation.nodes().find(n => n.id === state.selectedItem.id);
+      if (selected) {
+        const margin = 100;
+        const before = base.applyX(selected.x);
+        const x = before + shift;
+        if (before >= 0 && before <= previousWidth) {
+          if (x < margin) shift += margin - x;
+          else if (x > width - margin) shift -= x - (width - margin);
         }
-      });
+      }
+      if (!shift) return;
+
+      const target = d3.zoomIdentity.translate(base.x + shift, base.y).scale(base.k);
+      const done = () => { if (pendingGraphTransform === target) pendingGraphTransform = null; };
+      pendingGraphTransform = target;
+      svgRoot.transition().duration(INSPECTOR_SLIDE_MS).call(svgZoom.transform, target).on('end interrupt cancel', done);
     }
 
     function setupDropdownPopovers() {

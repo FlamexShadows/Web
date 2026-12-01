@@ -243,8 +243,8 @@
           </div>
 
           <button id="btnOpenInspector" type="button"
-            class="hidden px-3 py-1.5 rounded-full card-surface hover:border-blue-600 font-medium transition inline-flex items-center gap-1.5"
-            title="Open Evidence Inspector">
+            class="px-3 py-1.5 rounded-full card-surface hover:border-blue-600 font-medium transition inline-flex items-center gap-1.5"
+            aria-controls="inspectorPanel" aria-expanded="false" title="Open Evidence Inspector">
             <span>« Inspector</span>
           </button>
         </div>
@@ -356,9 +356,10 @@
     </main>
 
     <!-- ----------------------------------------------------------------------
-         RIGHT INSPECTOR PANEL (~410px): Details, Warnings & Full Source Reports
+         RIGHT INSPECTOR PANEL: starts closed, slides in from the right on selection
          ---------------------------------------------------------------------- -->
-    <aside id="inspectorPanel" class="w-full lg:w-[415px] xl:w-[440px] panel-surface border-t lg:border-t-0 lg:border-l flex flex-col shrink-0 lg:h-full overflow-hidden">
+    <aside id="inspectorPanel" class="inspector-panel" aria-label="Evidence Inspector">
+      <div class="inspector-inner panel-surface border-l flex flex-col h-full overflow-hidden">
       <!-- Inspector Header -->
       <div class="px-5 py-3 border-b flex items-center justify-between shrink-0" style="border-color: var(--border-subtle);">
         <div class="flex items-center gap-2.5">
@@ -371,14 +372,15 @@
           <span id="inspectorTypeBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-md badge-cross">Overview</span>
           <button id="btnCloseInspector" type="button"
             class="px-2 py-1 rounded-lg card-surface text-xs font-semibold text-mut hover:text-blue-600 hover:border-blue-600 transition"
-            title="Close Evidence Inspector to the right">
+            title="Close Evidence Inspector to the right" aria-label="Close Evidence Inspector">
             ✕
           </button>
         </div>
       </div>
 
       <!-- Inspector Body (Spacious 20px Padding, 15.5px-17.5px Prose) -->
-      <div id="inspectorBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+      <div id="inspectorBody" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-5"></div>
+      </div>
     </aside>
   </div>
 
