@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IntelLens — CSCI 626 Intelligence Report Explorer</title>
+
+  <!-- Tailwind CSS v3 via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js v7 via CDN -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="intellens_styles.css" />
+</head>
+
+<body class="min-h-screen lg:h-screen w-screen lg:overflow-hidden flex flex-col">
+
+  <!-- ========================================================================
+       TOP HEADER BAR
+       ======================================================================== -->
+  <header class="panel-surface border-b px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20" style="box-shadow: var(--shadow-card);">
+    <!-- Brand & Stats -->
+    <div class="flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-700 flex items-center justify-center shadow-sm shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path stroke-linecap="round" d="M21 21l-4.35-4.35M11 8v6M8 11h6"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="flex flex-wrap items-baseline gap-x-2.5">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">IntelLens</h1>
+          <span class="text-xs sm:text-sm text-mut font-medium">CSCI 626 Intelligence Report Explorer</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mt-1 text-xs font-mono">
+          <span id="statReports" class="px-2 py-0.5 rounded-md badge-cross font-semibold">0 Reports</span>
+          <span id="statEntities" class="px-2 py-0.5 rounded-md badge-reported font-semibold">0 Entities</span>
+          <span id="statConnections" class="px-2 py-0.5 rounded-md badge-inferred font-semibold">0 Connections</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header Action Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnOpenUploadModal"
+        class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+        </svg>
+        <span>Load Local Files</span>
+      </button>
+
+      <!-- Text Size Toggle (Standard / Large) -->
+      <button id="btnToggleTextSize"
+        class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium card-surface hover:border-blue-600 transition flex items-center gap-1.5"
+        title="Toggle between Standard (15.5px) and Large (17.5px) readable body text">
+        <span class="font-bold">Aa</span>
+        <span id="textSizeLabel">Text: Standard</span>
+      </button>
+
+      <!-- Dark / Daylight Theme Toggle -->
+      <button id="btnToggleTheme"
+        class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium card-surface hover:border-blue-600 transition flex items-center gap-1.5"
+        title="Toggle Daylight (Light) and Dark Mode">
+        <span id="themeIcon">🌙</span>
+        <span id="themeLabel">Dark Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN 3-COLUMN WORKSPACE (Left ~270px | Center Flex | Right ~410px)
+       ======================================================================== -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
+
+    <!-- ----------------------------------------------------------------------
+         LEFT SIDEBAR (~270px): Search, Filters, Threads & Entity List
+         ---------------------------------------------------------------------- -->
+    <aside class="w-full lg:w-[275px] panel-surface border-b lg:border-b-0 lg:border-r flex flex-col shrink-0 lg:h-full overflow-hidden">
+      <div class="p-3.5 border-b space-y-3.5 shrink-0" style="border-color: var(--border-subtle);">
+        <!-- Search Input -->
+        <div class="relative">
+          <svg class="w-4 h-4 absolute left-3 top-2.5 text-mut" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
+          </svg>
+          <input id="searchInput" type="text" placeholder="Search IDs, people, text..."
+            class="w-full pl-9 pr-8 py-2 text-sm rounded-lg subtle-surface focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          <button id="btnClearSearch" class="hidden absolute right-2.5 top-2 text-mut hover:text-blue-600 text-sm font-bold" title="Clear search">✕</button>
+        </div>
+
+        <!-- Investigation Thread Selector -->
+        <div>
+          <label for="threadSelect" class="block text-xs font-bold uppercase tracking-wider text-mut mb-1.5">
+            Investigation Thread
+          </label>
+          <select id="threadSelect"
+            class="w-full text-sm font-medium px-3 py-2 rounded-lg subtle-surface focus:outline-none focus:ring-2 focus:ring-blue-600">
+            <option value="all">All Threads (Full Network)</option>
+            <option value="cruises">1. Bahamas Cruises &amp; Funding</option>
+            <option value="shipments">2. International Shipments</option>
+            <option value="explosives">3. Explosives (CHI / KC / HOU)</option>
+            <option value="detroit">4. Detroit / Windsor SCADA</option>
+            <option value="mexico">5. Mexico Chemical &amp; Travel</option>
+            <option value="livestock">6. Livestock &amp; Supporting</option>
+          </select>
+        </div>
+
+        <!-- Agency Filter Pills -->
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-mut mb-1.5">Agency Filter</div>
+          <div id="agencyPills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Link Type Toggles -->
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-mut mb-1.5">Evidentiary Link Types</div>
+          <div class="space-y-1.5 text-xs font-medium">
+            <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+              <input type="checkbox" class="edge-type-toggle accent-emerald-700 w-4 h-4" value="REPORTED" checked />
+              <span class="w-5 h-0.5 inline-block" style="background: var(--edge-reported);"></span>
+              <span>REPORTED (Solid)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+              <input type="checkbox" class="edge-type-toggle accent-orange-700 w-4 h-4" value="INFERRED" checked />
+              <span class="w-5 border-t-2 border-dashed inline-block" style="border-color: var(--edge-inferred);"></span>
+              <span>INFERRED (Dashed)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+              <input type="checkbox" class="edge-type-toggle accent-blue-700 w-4 h-4" value="CROSS REPORT MATCH" checked />
+              <span class="w-5 border-t-2 border-dotted inline-block" style="border-color: var(--edge-cross);"></span>
+              <span>CROSS-MATCH (Dotted)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Entity Directory Header -->
+      <div class="px-3.5 py-2 border-b flex items-center justify-between text-xs shrink-0" style="border-color: var(--border-subtle);">
+        <span class="font-bold uppercase tracking-wider text-mut">Suspects &amp; Entities</span>
+        <span id="entityCountLabel" class="font-mono font-semibold text-mut">0</span>
+      </div>
+
+      <!-- Scrollable Entity Directory -->
+      <div id="entityList" class="flex-1 overflow-y-auto p-2.5 space-y-2 max-h-60 lg:max-h-none"></div>
+    </aside>
+
+    <!-- ----------------------------------------------------------------------
+         CENTER MAIN CANVAS: Clean 4-Tab Navigation & Visualization Area
+         ---------------------------------------------------------------------- -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-[520px] lg:min-h-0 overflow-hidden">
+      <!-- Top View Navigation Tabs -->
+      <div class="panel-surface border-b px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0" style="border-color: var(--border-subtle);">
+        <nav class="flex flex-wrap items-center gap-1.5" aria-label="Workspace Views">
+          <button data-tab="graph" class="center-tab px-3.5 py-2 rounded-lg text-sm font-semibold bg-blue-700 text-white shadow-sm transition">
+            Network Graph
+          </button>
+          <button data-tab="timeline" class="center-tab px-3.5 py-2 rounded-lg text-sm font-medium text-sec hover:bg-slate-200/60 dark:hover:bg-slate-800 transition">
+            Timeline View
+          </button>
+          <button data-tab="checklist" class="center-tab px-3.5 py-2 rounded-lg text-sm font-medium text-sec hover:bg-slate-200/60 dark:hover:bg-slate-800 transition">
+            8-Sequence Checklist
+          </button>
+          <button data-tab="reports" class="center-tab px-3.5 py-2 rounded-lg text-sm font-medium text-sec hover:bg-slate-200/60 dark:hover:bg-slate-800 transition">
+            All Reports
+          </button>
+          <button data-tab="findings" class="center-tab px-3.5 py-2 rounded-lg text-sm font-medium">Findings</button>
+        </nav>
+
+        <!-- Graph Controls -->
+        <div id="graphToolbar" class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface font-medium">
+            <input id="toggleEdgeLabels" type="checkbox" class="accent-blue-700 w-4 h-4" checked />
+            <span>Edge Labels</span>
+          </label>
+          <button id="btnResetZoom" class="px-3 py-1.5 rounded-lg card-surface hover:border-blue-600 font-medium transition">
+            Reset View
+          </button>
+          <button id="btnClearSelection" class="px-3 py-1.5 rounded-lg card-surface hover:border-blue-600 font-medium transition">
+            Clear Focus
+          </button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: D3.JS FORCE-DIRECTED NETWORK GRAPH -->
+      <section id="tab-graph" class="tab-panel flex-1 relative canvas-surface overflow-hidden">
+        <svg id="networkSvg" class="w-full h-full block"></svg>
+
+        <!-- Clean Floating Legend -->
+        <div class="absolute bottom-4 left-4 card-surface rounded-xl px-4 py-3 text-xs max-w-xs pointer-events-auto" style="box-shadow: var(--shadow-panel);">
+          <div class="font-bold text-xs uppercase tracking-wider text-mut mb-2">Graph Legend</div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 font-medium">
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Person</div>
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Place</div>
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-purple-600 inline-block"></span> Organization</div>
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span> Ship / Vessel</div><div>Gray: other record / group</div>
+          </div>
+          <div class="border-t my-2" style="border-color: var(--border-subtle);"></div>
+          <div class="space-y-1.5 font-medium">
+            <div class="flex items-center gap-2"><span class="w-5 h-0.5 inline-block" style="background: var(--edge-reported);"></span> REPORTED link</div>
+            <div class="flex items-center gap-2"><span class="w-5 border-t-2 border-dashed inline-block" style="border-color: var(--edge-inferred);"></span> INFERRED link (uncertainty noted)</div>
+            <div class="flex items-center gap-2"><span class="w-5 border-t-2 border-dotted inline-block" style="border-color: var(--edge-cross);"></span> CROSS REPORT MATCH</div>
+            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-2 border-dashed border-red-600 inline-block"></span> KEEP SEPARATE identity</div>
+          </div>
+        </div>
+
+        <!-- Hover Tooltip -->
+        <div id="graphTooltip"
+          class="hidden fixed z-50 pointer-events-none max-w-sm card-surface rounded-xl px-3.5 py-2.5 text-sm"
+          style="box-shadow: var(--shadow-panel);">
+        </div>
+      </section>
+
+      <!-- VIEW 2: INTERACTIVE TIMELINE VIEW (Event Dates vs. Filing Dates) -->
+      <section id="tab-timeline" class="tab-panel hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Chronological Timeline: Event Dates vs. Report Filing Dates</h2>
+            <p class="prose-secondary mt-1">
+              Click any event marker on the timeline or card below to inspect the supporting reports. Event dates are plotted separately from the first cited report filing date. Cards list all cited filing dates, event ranges and timing limits. Month-only events remain in the log without an invented day.
+            </p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl alert-keep-separate text-xs sm:text-sm font-bold shrink-0">
+            Operational Window: Dec 17–19, 2004
+          </div>
+        </div>
+
+        <!-- D3 Timeline Chart Card -->
+        <div class="card-surface rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs font-semibold text-sec">
+            <div class="flex items-center gap-4">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Event Date (Solid Circle)</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border-2 border-slate-500 inline-block"></span> Report Filing Date (Hollow Square)</span>
+            </div>
+            <span class="text-red-700 dark:text-red-400">Shaded Band = Dec 17–19, 2004 operational window</span>
+          </div>
+          <div class="w-full h-64 sm:h-72 relative">
+            <svg id="timelineSvg" class="w-full h-full block"></svg>
+          </div>
+        </div>
+
+        <!-- Readable Chronological Event Cards -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-mut">Chronological Event Log (<span id="timelineCount">0</span> events)</h3>
+          <div id="timelineCards" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: 8-SEQUENCE EVIDENCE CHECKLIST -->
+      <section id="tab-checklist" class="tab-panel hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
+          <div class="max-w-3xl">
+            <h2 class="text-lg font-bold">CSCI 626 GUI Evidence Checklist (8 Verification Sequences)</h2>
+            <p class="prose-secondary mt-1">
+              Test each sequence against the working visualization. Click <strong>Focus in Graph</strong> to isolate the corresponding thread, nodes, and evidentiary links, then check off each verified sequence for your final report.
+            </p>
+          </div>
+          <span id="checklistProgress" class="px-3.5 py-2 rounded-xl badge-reported font-mono text-sm font-bold shrink-0">
+            0 / 8 Verified
+          </span>
+        </div>
+        <div id="checklistContainer" class="space-y-4"></div>
+      </section>
+
+      <!-- VIEW 4: ALL REPORTS BROWSER -->
+      <section id="tab-reports" class="tab-panel hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
+          <div>
+            <h2 class="text-lg font-bold">All Intelligence Reports</h2>
+            <p class="prose-secondary mt-0.5">Full-text searchable repository. Click any report card to open it in the Evidence Inspector.</p>
+          </div>
+          <span id="reportReaderCount" class="font-mono text-sm font-semibold px-3 py-1.5 rounded-lg subtle-surface">0 reports</span>
+        </div>
+        <div id="reportCardsContainer" class="space-y-4 max-w-4xl"></div>
+      </section>
+      <section id="tab-findings" class="tab-panel hidden flex-1 overflow-y-auto p-5 space-y-4"><h2 class="text-lg font-bold">Reviewed findings (<span id="findingsCount">38</span>)</h2><p class="prose-secondary">Search filters these findings. Each card keeps reporting, interpretation, confidence, uncertainty, and source reports separate.</p><div id="findingsCards" class="space-y-4"></div></section>
+    </main>
+
+    <!-- ----------------------------------------------------------------------
+         RIGHT INSPECTOR PANEL (~410px): Details, Warnings & Full Source Reports
+         ---------------------------------------------------------------------- -->
+    <aside class="w-full lg:w-[415px] xl:w-[440px] panel-surface border-t lg:border-t-0 lg:border-l flex flex-col shrink-0 lg:h-full overflow-hidden">
+      <!-- Inspector Header -->
+      <div class="px-5 py-3 border-b flex items-center justify-between shrink-0" style="border-color: var(--border-subtle);">
+        <div class="flex items-center gap-2.5">
+          <button id="btnInspectorBack" class="hidden px-2.5 py-1 rounded-lg card-surface text-xs font-semibold hover:border-blue-600 transition">
+            ← Back
+          </button>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-mut">Evidence Inspector</h2>
+        </div>
+        <span id="inspectorTypeBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-md badge-cross">Overview</span>
+      </div>
+
+      <!-- Inspector Body (Spacious 20px Padding, 15.5px-17.5px Prose) -->
+      <div id="inspectorBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+    </aside>
+  </div>
+
+  <!-- ========================================================================
+       LOCAL FILE LOADER MODAL
+       ======================================================================== -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-surface rounded-2xl max-w-xl w-full p-6 space-y-5" style="box-shadow: var(--shadow-panel);">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold">Load Local CSCI 626 Project Files</h2>
+          <p class="prose-secondary mt-1">
+            Upload your full 111-report <code class="font-mono font-semibold text-blue-700 dark:text-blue-400">dataset.txt</code> and optional handoff CSVs. Parsing runs 100% locally in your browser.
+          </p>
+        </div>
+        <button id="btnCloseUploadModal" class="text-mut hover:text-blue-600 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="space-y-3.5 text-sm">
+        <div class="p-4 rounded-xl subtle-surface space-y-2">
+          <label class="font-bold block">1. Raw Intelligence Reports (<code>dataset.txt</code>)</label>
+          <input id="fileDatasetTxt" type="file" accept=".txt"
+            class="block w-full text-sm file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:bg-blue-700 file:text-white file:text-xs file:font-semibold hover:file:bg-blue-800" />
+          <p class="text-xs text-mut">Extracts full agency-prefixed IDs, filing dates, references, sources, descriptions, people, places, dates, and organizations without merging similar names.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl subtle-surface space-y-1.5">
+            <label class="font-semibold text-xs block">2. <code>relationships.csv</code> (Optional)</label>
+            <input id="fileRelationshipsCsv" type="file" accept=".csv" class="block w-full text-xs" />
+          </div>
+          <div class="p-3 rounded-xl subtle-surface space-y-1.5">
+            <label class="font-semibold text-xs block">3. <code>alias_register.csv</code> (Optional)</label>
+            <input id="fileAliasCsv" type="file" accept=".csv" class="block w-full text-xs" />
+          </div>
+          <div class="p-3 rounded-xl subtle-surface space-y-1.5">
+            <label class="font-semibold text-xs block">4. <code>timeline.csv</code> (Optional)</label>
+            <input id="fileTimelineCsv" type="file" accept=".csv" class="block w-full text-xs" />
+          </div>
+          <div class="p-3 rounded-xl subtle-surface space-y-1.5">
+            <label class="font-semibold text-xs block">5. <code>evidence_notes.csv</code> (Optional)</label>
+            <input id="fileEvidenceCsv" type="file" accept=".csv" class="block w-full text-xs" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
+        <button id="btnResetBuiltIn" class="px-3.5 py-2 rounded-lg text-sm font-medium card-surface hover:border-amber-600 transition">
+          Reset to Built-in Dataset
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelUpload" class="px-3.5 py-2 rounded-lg text-sm font-medium text-sec hover:underline">Cancel</button>
+          <button id="btnProcessFiles" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white shadow-sm transition">
+            Parse &amp; Load Files
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessible Non-Blocking Toast Banner -->
+  <div id="toastBanner"
+    class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white border border-blue-500/60 shadow-xl text-sm font-medium">
+  </div>
+
+  <!-- ========================================================================
+       APPLICATION SCRIPT: DATA, PARSERS & D3.JS VISUALIZATIONS
+       ======================================================================== -->
+  <script src="intellens_data.js"></script>
+  <script src="intellens_app.js"></script>
+</body>
+</html>
