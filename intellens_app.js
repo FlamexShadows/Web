@@ -451,7 +451,7 @@
 
     function renderEntityDirectory(nodes) {
       const container = document.getElementById('entityList');
-      document.getElementById('entityCountLabel').textContent = `${nodes.length} shown`;
+      document.getElementById('entityCountLabel').textContent = `${nodes.length}`;
 
       const rank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
       const sorted = [...nodes].sort((a, b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3) || a.id.localeCompare(b.id));
@@ -487,7 +487,10 @@
       }).join('');
 
       container.querySelectorAll('.entity-row').forEach(el => {
-        el.addEventListener('click', () => selectNode(el.dataset.nodeId));
+        el.addEventListener('click', () => {
+          document.getElementById('menuEntities')?.hidePopover?.();
+          selectNode(el.dataset.nodeId);
+        });
       });
     }
 
@@ -1012,6 +1015,7 @@
     function selectNode(nodeId) {
       const node = state.nodes.find(n => n.id === nodeId);
       if (!node) return;
+      setInspectorOpen(true);
       pushInspectorState({ kind: 'node', id: nodeId });
       highlightNodeNeighborhood(nodeId);
       renderEntityDirectory(getFilteredData().nodes);
@@ -1106,6 +1110,7 @@
     function selectEdge(edgeId) {
       const edge = state.edges.find(e => e.id === edgeId);
       if (!edge) return;
+      setInspectorOpen(true);
       pushInspectorState({ kind: 'edge', id: edgeId });
       highlightSingleEdge(edgeId);
 
@@ -1170,6 +1175,7 @@
         showToast(`Report ${reportId} not loaded. Use "Load Local Files" to upload full dataset.txt.`);
         return;
       }
+      setInspectorOpen(true);
       pushInspectorState({ kind: 'report', id: reportId });
       document.getElementById('inspectorTypeBadge').textContent = rep.id;
 
@@ -1470,8 +1476,34 @@
         }, 180);
       });
 
+      document.getElementById('btnCloseInspector').addEventListener('click', () => setInspectorOpen(false));
+      document.getElementById('btnOpenInspector').addEventListener('click', () => setInspectorOpen(true));
+
       setupDropdownPopovers();
       renderAll();
+    }
+
+    function setInspectorOpen(isOpen) {
+      const panel = document.getElementById('inspectorPanel');
+      const reopenBtn = document.getElementById('btnOpenInspector');
+      if (!panel || !reopenBtn) return;
+
+      const wasOpen = !panel.classList.contains('hidden');
+      if (wasOpen === isOpen) return;
+
+      panel.classList.toggle('hidden', !isOpen);
+      reopenBtn.classList.toggle('hidden', isOpen);
+
+      requestAnimationFrame(() => {
+        const data = getFilteredData();
+        if (state.activeTab === 'graph') {
+          renderNetworkGraph(data.nodes, data.edges);
+          if (state.selectedItem?.kind === 'node') highlightNodeNeighborhood(state.selectedItem.id);
+          else if (state.selectedItem?.kind === 'edge') highlightSingleEdge(state.selectedItem.id);
+        } else if (state.activeTab === 'timeline') {
+          renderTimelineView(data.timeline);
+        }
+      });
     }
 
     function setupDropdownPopovers() {

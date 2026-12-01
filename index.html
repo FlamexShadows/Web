@@ -94,103 +94,106 @@
   </header>
 
   <!-- ========================================================================
-       MAIN 3-COLUMN WORKSPACE (Left ~270px | Center Flex | Right ~410px)
+       COMPACT SEARCH, FILTER CHIPS & ENTITIES TOKEN BAR
+       ======================================================================== -->
+  <div class="panel-surface border-b px-4 sm:px-5 py-2 flex flex-wrap items-center gap-2 shrink-0 z-10" style="border-color: var(--border-subtle);">
+    <!-- Search Input -->
+    <div class="relative w-full sm:w-64">
+      <svg class="w-4 h-4 absolute left-3 top-2 text-mut" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
+      </svg>
+      <input id="searchInput" type="text" placeholder="Search IDs, people, text..."
+        class="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-full subtle-surface focus:outline-none focus:ring-2 focus:ring-blue-600" />
+      <button id="btnClearSearch" class="hidden absolute right-2.5 top-1.5 text-mut hover:text-blue-600 text-xs font-bold" title="Clear search">✕</button>
+    </div>
+
+    <!-- Thread Dropdown Chip -->
+    <button id="chipThread" type="button" popovertarget="menuThread"
+      class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1 max-w-full">
+      <span id="chipThreadLabel" class="truncate max-w-[160px]">Thread: All</span>
+      <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+    <div id="menuThread" popover="auto" class="dropdown-popover card-surface rounded-xl p-2 w-64 space-y-1">
+      <div class="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-mut">Investigation Thread</div>
+      <select id="threadSelect" class="hidden" aria-hidden="true">
+        <option value="all">All Threads (Full Network)</option>
+        <option value="cruises">1. Bahamas Cruises &amp; Funding</option>
+        <option value="shipments">2. International Shipments</option>
+        <option value="explosives">3. Explosives (CHI / KC / HOU)</option>
+        <option value="detroit">4. Detroit / Windsor SCADA</option>
+        <option value="mexico">5. Mexico Chemical &amp; Travel</option>
+        <option value="livestock">6. Livestock &amp; Supporting</option>
+      </select>
+      <div id="threadOptionsList" class="space-y-1 text-xs font-medium"></div>
+    </div>
+
+    <!-- Agency Dropdown Chip -->
+    <button id="chipAgency" type="button" popovertarget="menuAgency"
+      class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1">
+      <span id="chipAgencyLabel">Agency: ALL</span>
+      <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+    <div id="menuAgency" popover="auto" class="dropdown-popover card-surface rounded-xl p-2.5 w-52 space-y-2">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-mut">Agency Filter</div>
+      <div id="agencyPills" class="flex flex-wrap gap-1.5"></div>
+    </div>
+
+    <!-- Link Types Dropdown Chip -->
+    <button id="chipLinks" type="button" popovertarget="menuLinks"
+      class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1">
+      <span id="chipLinksLabel">Links: 3/3</span>
+      <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+    <div id="menuLinks" popover="auto" class="dropdown-popover card-surface rounded-xl p-2.5 w-60 space-y-1.5">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-mut mb-1">Evidentiary Link Types</div>
+      <div class="space-y-1.5 text-xs font-medium">
+        <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+          <input type="checkbox" class="edge-type-toggle accent-emerald-700 w-4 h-4" value="REPORTED" checked />
+          <span class="w-5 h-0.5 inline-block" style="background: var(--edge-reported);"></span>
+          <span>REPORTED (Solid)</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+          <input type="checkbox" class="edge-type-toggle accent-orange-700 w-4 h-4" value="INFERRED" checked />
+          <span class="w-5 border-t-2 border-dashed inline-block" style="border-color: var(--edge-inferred);"></span>
+          <span>INFERRED (Dashed)</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
+          <input type="checkbox" class="edge-type-toggle accent-blue-700 w-4 h-4" value="CROSS REPORT MATCH" checked />
+          <span class="w-5 border-t-2 border-dotted inline-block" style="border-color: var(--edge-cross);"></span>
+          <span>CROSS-MATCH (Dotted)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Collapsible Suspects & Entities Token -->
+    <button id="chipEntities" type="button" popovertarget="menuEntities"
+      class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1.5">
+      <span>Suspects &amp; Entities</span>
+      <span id="entityCountLabel" class="font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded-full badge-cross">0</span>
+      <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+    <div id="menuEntities" popover="auto" class="dropdown-popover card-surface rounded-xl p-2.5 w-80 max-w-[calc(100vw-1.5rem)]">
+      <div class="px-1 pb-2 border-b flex items-center justify-between text-xs" style="border-color: var(--border-subtle);">
+        <span class="font-bold uppercase tracking-wider text-mut">Suspects &amp; Entities</span>
+        <span class="text-[11px] text-mut">Click to inspect</span>
+      </div>
+      <div id="entityList" class="mt-2 max-h-[60vh] overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MAIN WORKSPACE (Center Flex | Collapsible Right Inspector ~410px)
        ======================================================================== -->
   <div class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
-
-    <!-- ----------------------------------------------------------------------
-         LEFT SIDEBAR (~270px): Search, Filters, Threads & Entity List
-         ---------------------------------------------------------------------- -->
-    <aside class="w-full lg:w-[275px] panel-surface border-b lg:border-b-0 lg:border-r flex flex-col shrink-0 lg:h-full overflow-hidden">
-      <div class="p-3.5 border-b space-y-3.5 shrink-0" style="border-color: var(--border-subtle);">
-        <!-- Search Input -->
-        <div class="relative">
-          <svg class="w-4 h-4 absolute left-3 top-2.5 text-mut" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
-          </svg>
-          <input id="searchInput" type="text" placeholder="Search IDs, people, text..."
-            class="w-full pl-9 pr-8 py-2 text-sm rounded-lg subtle-surface focus:outline-none focus:ring-2 focus:ring-blue-600" />
-          <button id="btnClearSearch" class="hidden absolute right-2.5 top-2 text-mut hover:text-blue-600 text-sm font-bold" title="Clear search">✕</button>
-        </div>
-
-        <!-- Compact Filter Chips Bar -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <!-- Thread Dropdown Chip -->
-          <button id="chipThread" type="button" popovertarget="menuThread"
-            class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1 max-w-full">
-            <span id="chipThreadLabel" class="truncate max-w-[140px]">Thread: All</span>
-            <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="menuThread" popover="auto" class="dropdown-popover card-surface rounded-xl p-2 w-64 space-y-1">
-            <div class="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-mut">Investigation Thread</div>
-            <select id="threadSelect" class="hidden" aria-hidden="true">
-              <option value="all">All Threads (Full Network)</option>
-              <option value="cruises">1. Bahamas Cruises &amp; Funding</option>
-              <option value="shipments">2. International Shipments</option>
-              <option value="explosives">3. Explosives (CHI / KC / HOU)</option>
-              <option value="detroit">4. Detroit / Windsor SCADA</option>
-              <option value="mexico">5. Mexico Chemical &amp; Travel</option>
-              <option value="livestock">6. Livestock &amp; Supporting</option>
-            </select>
-            <div id="threadOptionsList" class="space-y-1 text-xs font-medium"></div>
-          </div>
-
-          <!-- Agency Dropdown Chip -->
-          <button id="chipAgency" type="button" popovertarget="menuAgency"
-            class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1">
-            <span id="chipAgencyLabel">Agency: ALL</span>
-            <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="menuAgency" popover="auto" class="dropdown-popover card-surface rounded-xl p-2.5 w-52 space-y-2">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-mut">Agency Filter</div>
-            <div id="agencyPills" class="flex flex-wrap gap-1.5"></div>
-          </div>
-
-          <!-- Link Types Dropdown Chip -->
-          <button id="chipLinks" type="button" popovertarget="menuLinks"
-            class="dropdown-chip px-2.5 py-1.5 rounded-full text-xs font-medium subtle-surface hover:border-blue-600 transition inline-flex items-center gap-1">
-            <span id="chipLinksLabel">Links: 3/3</span>
-            <svg class="w-3 h-3 text-mut shrink-0 transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="menuLinks" popover="auto" class="dropdown-popover card-surface rounded-xl p-2.5 w-60 space-y-1.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-mut mb-1">Evidentiary Link Types</div>
-            <div class="space-y-1.5 text-xs font-medium">
-              <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
-                <input type="checkbox" class="edge-type-toggle accent-emerald-700 w-4 h-4" value="REPORTED" checked />
-                <span class="w-5 h-0.5 inline-block" style="background: var(--edge-reported);"></span>
-                <span>REPORTED (Solid)</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
-                <input type="checkbox" class="edge-type-toggle accent-orange-700 w-4 h-4" value="INFERRED" checked />
-                <span class="w-5 border-t-2 border-dashed inline-block" style="border-color: var(--edge-inferred);"></span>
-                <span>INFERRED (Dashed)</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface">
-                <input type="checkbox" class="edge-type-toggle accent-blue-700 w-4 h-4" value="CROSS REPORT MATCH" checked />
-                <span class="w-5 border-t-2 border-dotted inline-block" style="border-color: var(--edge-cross);"></span>
-                <span>CROSS-MATCH (Dotted)</span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Entity Directory Header -->
-      <div class="px-3.5 py-2 border-b flex items-center justify-between text-xs shrink-0" style="border-color: var(--border-subtle);">
-        <span class="font-bold uppercase tracking-wider text-mut">Suspects &amp; Entities</span>
-        <span id="entityCountLabel" class="font-mono font-semibold text-mut">0</span>
-      </div>
-
-      <!-- Scrollable Entity Directory -->
-      <div id="entityList" class="flex-1 overflow-y-auto p-2.5 space-y-2 max-h-60 lg:max-h-none"></div>
-    </aside>
 
     <!-- ----------------------------------------------------------------------
          CENTER MAIN CANVAS: Clean 4-Tab Navigation & Visualization Area
@@ -214,28 +217,36 @@
           <button data-tab="findings" class="center-tab px-3.5 py-2 rounded-lg text-sm font-medium">Findings</button>
         </nav>
 
-        <!-- Graph Controls Dropdown Chip -->
-        <div id="graphToolbar" class="flex items-center gap-2 text-xs sm:text-sm">
-          <button id="chipGraphTools" type="button" popovertarget="menuGraphTools"
-            class="dropdown-chip px-3 py-1.5 rounded-full card-surface hover:border-blue-600 font-medium transition inline-flex items-center gap-1.5">
-            <span>Graph Tools</span>
-            <svg class="w-3.5 h-3.5 text-mut transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="menuGraphTools" popover="auto" class="dropdown-popover dropdown-popover-end card-surface rounded-xl p-2 w-52 space-y-1.5 text-xs sm:text-sm">
-            <div class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-mut">Graph View</div>
-            <label class="flex items-center justify-between gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface font-medium">
-              <span>Edge Labels</span>
-              <input id="toggleEdgeLabels" type="checkbox" class="accent-blue-700 w-4 h-4" checked />
-            </label>
-            <button id="btnResetZoom" type="button" class="w-full text-left px-2.5 py-1.5 rounded-lg subtle-surface hover:border-blue-600 font-medium transition">
-              Reset View
+        <!-- Graph Controls & Inspector Reopen Chip -->
+        <div class="flex items-center gap-2 text-xs sm:text-sm">
+          <div id="graphToolbar" class="flex items-center gap-2">
+            <button id="chipGraphTools" type="button" popovertarget="menuGraphTools"
+              class="dropdown-chip px-3 py-1.5 rounded-full card-surface hover:border-blue-600 font-medium transition inline-flex items-center gap-1.5">
+              <span>Graph Tools</span>
+              <svg class="w-3.5 h-3.5 text-mut transition-transform chip-chevron" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
             </button>
-            <button id="btnClearSelection" type="button" class="w-full text-left px-2.5 py-1.5 rounded-lg subtle-surface hover:border-blue-600 font-medium transition">
-              Clear Focus
-            </button>
+            <div id="menuGraphTools" popover="auto" class="dropdown-popover dropdown-popover-end card-surface rounded-xl p-2 w-52 space-y-1.5 text-xs sm:text-sm">
+              <div class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-mut">Graph View</div>
+              <label class="flex items-center justify-between gap-2 cursor-pointer px-2.5 py-1.5 rounded-lg subtle-surface font-medium">
+                <span>Edge Labels</span>
+                <input id="toggleEdgeLabels" type="checkbox" class="accent-blue-700 w-4 h-4" checked />
+              </label>
+              <button id="btnResetZoom" type="button" class="w-full text-left px-2.5 py-1.5 rounded-lg subtle-surface hover:border-blue-600 font-medium transition">
+                Reset View
+              </button>
+              <button id="btnClearSelection" type="button" class="w-full text-left px-2.5 py-1.5 rounded-lg subtle-surface hover:border-blue-600 font-medium transition">
+                Clear Focus
+              </button>
+            </div>
           </div>
+
+          <button id="btnOpenInspector" type="button"
+            class="hidden px-3 py-1.5 rounded-full card-surface hover:border-blue-600 font-medium transition inline-flex items-center gap-1.5"
+            title="Open Evidence Inspector">
+            <span>« Inspector</span>
+          </button>
         </div>
       </div>
 
@@ -347,7 +358,7 @@
     <!-- ----------------------------------------------------------------------
          RIGHT INSPECTOR PANEL (~410px): Details, Warnings & Full Source Reports
          ---------------------------------------------------------------------- -->
-    <aside class="w-full lg:w-[415px] xl:w-[440px] panel-surface border-t lg:border-t-0 lg:border-l flex flex-col shrink-0 lg:h-full overflow-hidden">
+    <aside id="inspectorPanel" class="w-full lg:w-[415px] xl:w-[440px] panel-surface border-t lg:border-t-0 lg:border-l flex flex-col shrink-0 lg:h-full overflow-hidden">
       <!-- Inspector Header -->
       <div class="px-5 py-3 border-b flex items-center justify-between shrink-0" style="border-color: var(--border-subtle);">
         <div class="flex items-center gap-2.5">
@@ -356,7 +367,14 @@
           </button>
           <h2 class="text-sm font-bold uppercase tracking-wider text-mut">Evidence Inspector</h2>
         </div>
-        <span id="inspectorTypeBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-md badge-cross">Overview</span>
+        <div class="flex items-center gap-2">
+          <span id="inspectorTypeBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-md badge-cross">Overview</span>
+          <button id="btnCloseInspector" type="button"
+            class="px-2 py-1 rounded-lg card-surface text-xs font-semibold text-mut hover:text-blue-600 hover:border-blue-600 transition"
+            title="Close Evidence Inspector to the right">
+            ✕
+          </button>
+        </div>
       </div>
 
       <!-- Inspector Body (Spacious 20px Padding, 15.5px-17.5px Prose) -->
