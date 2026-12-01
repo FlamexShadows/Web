@@ -364,7 +364,9 @@
       document.getElementById('statEntities').textContent = `${data.nodes.length} Entities`;
       document.getElementById('statConnections').textContent = `${data.edges.length} Links`;
 
+      renderThreadOptions();
       renderAgencyPills();
+      syncFilterChips();
       renderEntityDirectory(data.nodes);
       renderReportReader(data.reports);
       renderChecklist();
@@ -373,6 +375,59 @@
       if (state.activeTab === 'timeline') renderTimelineView(data.timeline);
 
       if (!state.selectedItem) renderOverviewInspector();
+    }
+
+    function renderThreadOptions() {
+      const select = document.getElementById('threadSelect');
+      const container = document.getElementById('threadOptionsList');
+      if (!select || !container) return;
+
+      container.innerHTML = Array.from(select.options).map(opt => {
+        const active = state.threadFilter === opt.value;
+        return `<button type="button" data-thread-val="${opt.value}" class="w-full text-left px-2.5 py-1.5 rounded-lg transition flex items-center justify-between gap-2 ${
+          active ? 'bg-blue-700 text-white font-semibold shadow-sm' : 'subtle-surface text-sec hover:border-blue-600'
+        }">
+          <span class="truncate">${escapeHtml(opt.textContent)}</span>
+          ${active ? '<span class="text-[11px]">✓</span>' : ''}
+        </button>`;
+      }).join('');
+
+      container.querySelectorAll('[data-thread-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.threadFilter = btn.dataset.threadVal;
+          select.value = state.threadFilter;
+          document.getElementById('menuThread')?.hidePopover?.();
+          renderAll();
+        });
+      });
+    }
+
+    function syncFilterChips() {
+      const select = document.getElementById('threadSelect');
+      const activeOpt = select ? Array.from(select.options).find(o => o.value === state.threadFilter) : null;
+      const threadLabel = document.getElementById('chipThreadLabel');
+      const chipThread = document.getElementById('chipThread');
+      if (threadLabel && chipThread) {
+        threadLabel.textContent = state.threadFilter === 'all'
+          ? 'Thread: All'
+          : `Thread: ${activeOpt ? activeOpt.textContent : state.threadFilter}`;
+        chipThread.classList.toggle('chip-active', state.threadFilter !== 'all');
+      }
+
+      const agencyLabel = document.getElementById('chipAgencyLabel');
+      const chipAgency = document.getElementById('chipAgency');
+      if (agencyLabel && chipAgency) {
+        agencyLabel.textContent = `Agency: ${state.agencyFilter}`;
+        chipAgency.classList.toggle('chip-active', state.agencyFilter !== 'ALL');
+      }
+
+      const linksLabel = document.getElementById('chipLinksLabel');
+      const chipLinks = document.getElementById('chipLinks');
+      if (linksLabel && chipLinks) {
+        const count = state.edgeTypes.size;
+        linksLabel.textContent = `Links: ${count}/3`;
+        chipLinks.classList.toggle('chip-active', count < 3);
+      }
     }
 
     function renderAgencyPills() {
@@ -388,6 +443,7 @@
       container.querySelectorAll('.agency-pill').forEach(btn => {
         btn.addEventListener('click', () => {
           state.agencyFilter = btn.dataset.agency;
+          document.getElementById('menuAgency')?.hidePopover?.();
           renderAll();
         });
       });
@@ -1346,6 +1402,7 @@
 
       document.getElementById('btnResetZoom').addEventListener('click', () => {
         if (svgRoot && svgZoom) svgRoot.transition().duration(450).call(svgZoom.transform, d3.zoomIdentity);
+        document.getElementById('menuGraphTools')?.hidePopover?.();
       });
 
       document.getElementById('btnClearSelection').addEventListener('click', () => {
@@ -1353,6 +1410,7 @@
         state.selectedItem = null;
         renderOverviewInspector();
         renderEntityDirectory(getFilteredData().nodes);
+        document.getElementById('menuGraphTools')?.hidePopover?.();
       });
 
       document.getElementById('btnInspectorBack').addEventListener('click', () => {
@@ -1412,7 +1470,46 @@
         }, 180);
       });
 
+      setupDropdownPopovers();
       renderAll();
+    }
+
+    function setupDropdownPopovers() {
+      const supportsAnchorArea = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('position-area: block-end');
+
+      document.querySelectorAll('button[popovertarget]').forEach(trigger => {
+        const targetId = trigger.getAttribute('popovertarget');
+        const popover = document.getElementById(targetId);
+        if (!popover) return;
+
+        trigger.setAttribute('aria-expanded', 'false');
+
+        popover.addEventListener('toggle', (e) => {
+          const isOpen = e.newState === 'open';
+          trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+
+          if (isOpen && !supportsAnchorArea) {
+            const rect = trigger.getBoundingClientRect();
+            const popRect = popover.getBoundingClientRect();
+            const gap = 6;
+            const isTop = popover.classList.contains('dropdown-popover-top');
+            const isEnd = popover.classList.contains('dropdown-popover-end');
+
+            let top = isTop ? rect.top - popRect.height - gap : rect.bottom + gap;
+            if (!isTop && top + popRect.height > window.innerHeight - 8) {
+              top = Math.max(8, rect.top - popRect.height - gap);
+            } else if (isTop && top < 8) {
+              top = Math.min(window.innerHeight - popRect.height - 8, rect.bottom + gap);
+            }
+
+            let left = isEnd ? rect.right - popRect.width : rect.left;
+            left = Math.max(8, Math.min(left, window.innerWidth - popRect.width - 8));
+
+            popover.style.top = `${Math.round(top)}px`;
+            popover.style.left = `${Math.round(left)}px`;
+          }
+        });
+      });
     }
 
     window.addEventListener('DOMContentLoaded', init);

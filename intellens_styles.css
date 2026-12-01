@@ -197,3 +197,48 @@ html.dark ::-webkit-scrollbar-thumb { background: #334155; }
 .graph-edge:hover { stroke-width: 4.5px !important; }
 .dimmed { opacity: 0.14 !important; }
 .edge-label-group { pointer-events: none; user-select: none; }
+
+/* ==========================================================================
+   4. DROPDOWN CHIPS & VIEWPORT-AWARE POPOVERS
+   ========================================================================== */
+.dropdown-chip.chip-active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+html.dark .dropdown-chip.chip-active {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.55);
+}
+
+.dropdown-chip[aria-expanded="true"] .chip-chevron {
+  transform: rotate(180deg);
+}
+
+.dropdown-popover {
+  box-shadow: var(--shadow-panel);
+  color: var(--text-primary);
+}
+
+@supports (position-area: block-end) {
+  .dropdown-popover {
+    inset: auto;
+    margin: 0.375rem 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+  .dropdown-popover-end {
+    position-area: block-end span-inline-start;
+  }
+  .dropdown-popover-top {
+    position-area: block-start span-inline-end;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .dropdown-popover {
+    position: fixed;
+    margin: 0;
+  }
+}
