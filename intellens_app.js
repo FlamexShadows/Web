@@ -109,6 +109,18 @@
 
     const CHECKLIST_SEQUENCES = [{"num": 1, "title": "C1 Funding and cruise bookings", "thread": "cruises", "focusNode": "American Islamic Scholarship Fund", "focusEdge": "R002", "reports": ["FBI_35", "FBI_40", "FBI_41"], "summary": "The six funded names match the three cruise pairs. The payments are reported on September 17, 2004. Four travelers booked on September 20 and the Baltimore pair on September 21. Show the full report ID beside every connection. Evidence limit: Payments and bookings are reported details. Their shared purpose and any attack role are analyst inferences."}, {"num": 2, "title": "C2 Cairo and the financial lead", "thread": "cruises", "focusNode": "411 Ramses St., Cairo", "focusEdge": "R019", "reports": ["FBI_24", "CIA_24", "USCBP_2", "FBI_27", "FBI_28", "FBI_30"], "summary": "Hijazi's Cairo visits overlap Hanif's trip, and Hanif is photographed with Hasham at that shop. Display the diamond shipment, cash deposits, and fund transfer as separate reported events. Evidence limit: The reports do not place Hijazi in the photograph or document the diamonds' sale. The deposit period continues beyond the September 14 fund transfer."}, {"num": 3, "title": "C3 Shipments and the Bahamas contacts", "thread": "shipments", "focusNode": "Pyotr Safrygin", "focusEdge": "R058", "reports": ["CIA_26", "CIA_37", "CIA_38", "CIA_39", "CIA_42", "CIA_43", "NSA_7", "NSA_16", "NSA_18", "NSA_20"], "summary": "The interface exposes the Santo Domingo delivery instructions, November 21 deadline, Sufaat's route and Hanif contacts, Hanif's December 1 handoff to Odeh, and the December 15 passenger meeting. The Karachi address connects Hanif's stay, a stone transaction call, and the later raid. Evidence limit: A label or shipment instruction does not prove contents or delivery. CIA_43 leaves the passengers unnamed. NSA_20 gives conflicting Havana and Nassau locations."}, {"num": 4, "title": "C4 Cruise timing", "thread": "cruises", "focusNode": "Viking Holiday", "focusEdge": "R020", "reports": ["FBI_40", "FBI_41"], "summary": "Caribbean Queen leaves Freeport on December 17. Viking Holiday leaves Nassau on December 18. Both and Majestic Clipper have scheduled U.S. returns on December 19, 2004. The source descriptions retain the November trips. Evidence limit: Keep booking dates, event dates, and filing dates distinct. December 17 to 19 is an inferred operational window. FBI_41's structured date list omits some Baltimore itinerary details."}, {"num": 5, "title": "C5 Chicago Kansas City and Houston", "thread": "explosives", "focusNode": "Khalid Shamrani", "focusEdge": "R031", "reports": ["CIA_7", "FBI_4", "FBI_6", "FBI_9", "FBI_12", "FBI_25", "FBI_33"], "summary": "The rental and search share an address. Al Quso and militia member Walter Smith connect the Kansas City arrest to the Houston conversation. FBI_9 and FBI_33 add Houston site diagrams and the storage-unit lead. Evidence limit: The proposed Hafs/Zinedine and Khalid S./Shamrani identities remain labeled as inference. Murad and al Quso were apprehended. Site drawings identify candidate targets, and April 27 remains the ticket date as written."}, {"num": 6, "title": "C6 Detroit and Windsor", "thread": "detroit", "focusNode": "Abdul al Nami (562 Fenkell Ave.)", "focusEdge": null, "reports": ["DIA_3", "FBI_18", "FBI_20", "FBI_23", "FBI_34", "FBI_36"], "summary": "The utility employee is linked by address to the technical lead. FBI_23 connects Qasim and Mustafa's vehicle, al Nami's phone number, and the call addressing Rifai. FBI_34 and FBI_36 record Derwish and al Nami in custody. Evidence limit: Keep the history teacher separate. Shared or similar names do not prove identity. The call's speaker and exact planned activity remain uncertain. A photo supports the Derwish/al Nami association."}, {"num": 7, "title": "C7 Mexico training and travel", "thread": "mexico", "focusNode": "Riyad Said", "focusEdge": "R075", "reports": ["USCBP_1", "FBI_26", "CIA_33", "NSA_12", "NSA_17", "NSA_19"], "summary": "The August detainees carried instructions and a letter addressed to al-Omari. The training record supplies a possible connection. The later intercepts describe revised routing and two guests reportedly reaching destinations up north. NSA_19 identifies Riyad Said and his alias. Evidence limit: Keep the detained pair and later travelers separate. A letter does not conclusively identify its carrier. Instructions do not establish possession of agents, a target, or an attack date."}, {"num": 8, "title": "C8 Evidence integrity and alternative readings", "thread": "livestock", "focusNode": "NSA_21 stories instruction", "focusEdge": "R077", "reports": ["FBI_37", "FBI_38", "FBI_39", "CIA_25", "FBI_28"], "summary": "The interface preserves the claims as attributed allegations. January 27, 2004 precedes September 25, 2004, so the later diamond shipment cannot fund the earlier transfer. Searching and clearing filters should restore access to the source records. Evidence limit: A real livestock release and coordinated diversion remain competing interpretations. Keep currencies as written. Repeated references can repeat the same evidence rather than independently corroborate it."}];
 
+    const CHECKLIST_STORAGE_KEY = 'intellens.verifiedChecklist';
+    function loadVerifiedChecklist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CHECKLIST_STORAGE_KEY) || '[]');
+        return new Set(CHECKLIST_SEQUENCES.map(s => s.num).filter(num => saved.includes(num)));
+      } catch { return new Set(); }
+    }
+    function saveVerifiedChecklist() {
+      try { localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify([...state.verifiedChecklist])); }
+      catch { /* Storage unavailable: ticks last for this visit only. */ }
+    }
+
     const state = {
       reports: structuredClone(BUILTIN_REPORTS),
       nodes: structuredClone(BUILTIN_NODES),
@@ -119,12 +131,13 @@
       searchQuery: '',
       agencyFilter: 'ALL',
       threadFilter: 'all',
+      focusSequence: null, // checklist sequence whose cited records bypass the thread filter
       edgeTypes: new Set(['REPORTED', 'INFERRED', 'CROSS REPORT MATCH']),
       showEdgeLabels: true,
       activeTab: 'graph',
       selectedItem: null,
       inspectorHistory: [],
-      verifiedChecklist: new Set(),
+      verifiedChecklist: loadVerifiedChecklist(),
       isDarkMode: false,
       isLargeText: false
     };
@@ -297,12 +310,19 @@
     /* ========================================================================
        5. FILTERING & DATA DERIVATION
        ======================================================================== */
+    function isCitedByFocus(reportIdList) {
+      return !!state.focusSequence && (reportIdList || []).some(id => state.focusSequence.reports.includes(id));
+    }
+    function passesThread(thread, reportIdList) {
+      return state.threadFilter === 'all' || thread === state.threadFilter || isCitedByFocus(reportIdList);
+    }
+
     function getFilteredData() {
       const q = state.searchQuery.trim().toLowerCase();
 
       const filteredReports = state.reports.filter(r => {
         if (state.agencyFilter !== 'ALL' && r.agency !== state.agencyFilter) return false;
-        if (state.threadFilter !== 'all' && r.thread !== state.threadFilter) return false;
+        if (!passesThread(r.thread, [r.id])) return false;
         if (q) {
           const hay = [r.id, r.source, r.description, ...(r.persons || []), ...(r.places || []), ...(r.organizations || [])].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
@@ -314,7 +334,7 @@
 
       const filteredEdges = state.edges.filter(e => {
         if (!state.edgeTypes.has(e.type)) return false;
-        if (state.threadFilter !== 'all' && e.thread !== state.threadFilter) return false;
+        if (!passesThread(e.thread, e.reports)) return false;
         if (state.agencyFilter !== 'ALL') {
           if (!(e.reports || []).some(rid => rid.startsWith(state.agencyFilter + '_'))) return false;
         }
@@ -349,7 +369,7 @@
       });
 
       const filteredTimeline = state.timeline.filter(ev => {
-        if (state.threadFilter !== 'all' && ev.thread !== state.threadFilter) return false;
+        if (!passesThread(ev.thread, ev.reports)) return false;
         if (state.agencyFilter !== 'ALL' && !(ev.reports || []).some(rid => rid.startsWith(state.agencyFilter + '_'))) return false;
         if (q) return [ev.eventDate, ev.filingDate, ev.label, ev.node, ...(ev.reports || [])].join(' ').toLowerCase().includes(q);
         return true;
@@ -398,6 +418,7 @@
 
       container.querySelectorAll('[data-thread-val]').forEach(btn => {
         btn.addEventListener('click', () => {
+          state.focusSequence = null;
           state.threadFilter = btn.dataset.threadVal;
           select.value = state.threadFilter;
           document.getElementById('menuThread')?.hidePopover?.();
@@ -414,7 +435,7 @@
       if (threadLabel && chipThread) {
         threadLabel.textContent = state.threadFilter === 'all'
           ? 'Thread: All'
-          : `Thread: ${activeOpt ? activeOpt.textContent : state.threadFilter}`;
+          : `${state.focusSequence ? `C${state.focusSequence.num} + ` : 'Thread: '}${activeOpt ? activeOpt.textContent : state.threadFilter}`;
         chipThread.classList.toggle('chip-active', state.threadFilter !== 'all');
       }
 
@@ -578,6 +599,7 @@
           const num = Number(cb.dataset.seqCheck);
           if (cb.checked) state.verifiedChecklist.add(num);
           else state.verifiedChecklist.delete(num);
+          saveVerifiedChecklist();
           renderChecklist();
         });
       });
@@ -586,6 +608,7 @@
         btn.addEventListener('click', () => {
           const seq = CHECKLIST_SEQUENCES.find(s => s.num === Number(btn.dataset.focusSeq));
           if (!seq) return;
+          state.focusSequence = seq;
           state.threadFilter = seq.thread;
           state.agencyFilter = 'ALL';
           state.searchQuery = '';
@@ -596,6 +619,9 @@
           setTimeout(() => {
             if (seq.focusEdge && state.edges.some(e => e.id === seq.focusEdge)) selectEdge(seq.focusEdge);
             else if (seq.focusNode) selectNode(seq.focusNode);
+            highlightFocusSequence();
+            // After any pan queued by the inspector opening.
+            requestAnimationFrame(fitFocusSequence);
             showToast(`Focused Sequence ${seq.num}: ${seq.title}`);
           }, 120);
         });
@@ -706,15 +732,17 @@
 
       edgeLabelSel.each(function(d) {
         const g = d3.select(this);
-        const shortTxt = `${d.id}: ${d.label.length > 20 ? d.label.slice(0, 19) + '…' : d.label}`;
+        const shortTxt = d.label.length > 24 ? d.label.slice(0, 23) + '…' : d.label;
         const textEl = g.append('text')
           .attr('text-anchor', 'middle')
           .attr('dominant-baseline', 'central')
           .attr('font-size', '10.5px')
           .attr('font-family', '"JetBrains Mono", monospace')
           .attr('font-weight', '600')
-          .attr('fill', getEdgeStyle(d.type).color)
-          .text(shortTxt);
+          .attr('fill', getEdgeStyle(d.type).color);
+        // Line 1: link ID and full report IDs. Line 2: relationship.
+        textEl.append('tspan').attr('x', 0).attr('dy', '-0.6em').text(`${d.id} · ${(d.reports || []).join(', ')}`);
+        textEl.append('tspan').attr('x', 0).attr('dy', '1.25em').text(shortTxt);
 
         const bbox = textEl.node().getBBox();
         g.insert('rect', 'text')
@@ -808,7 +836,7 @@
           .attr('x2', d => d.target.x)
           .attr('y2', d => d.target.y);
 
-        edgeLabelSel.attr('transform', d => `translate(${(d.source.x + d.target.x) / 2},${(d.source.y + d.target.y) / 2})`);
+        edgeLabelSel.attr('transform', d => `translate(${(d.source.x + d.target.x) / 2 + (d.labelDx || 0)},${(d.source.y + d.target.y) / 2 + (d.labelDy || 0)})`);
         nodeSel.attr('transform', d => `translate(${d.x},${d.y})`);
       });
 
@@ -844,6 +872,80 @@
       graphLayer.selectAll('.graph-node').classed('dimmed', d => !endpoints.has(d.id));
       graphLayer.selectAll('.graph-edge').classed('dimmed', d => d.id !== edgeId);
       graphLayer.selectAll('.edge-label-group').classed('dimmed', d => d.id !== edgeId);
+    }
+
+    // Light every link the focused sequence cites, not only the selected one.
+    function highlightFocusSequence() {
+      if (!graphLayer || !state.focusSequence) return;
+      const { focusEdge, focusNode } = state.focusSequence;
+      const lit = graphLayer.selectAll('.graph-edge').data().filter(d => d.id === focusEdge || isCitedByFocus(d.reports));
+      const edgeIds = new Set(lit.map(d => d.id));
+      const nodeIds = new Set([focusNode, ...lit.flatMap(d => [d.source.id, d.target.id])]);
+      graphLayer.selectAll('.graph-node').classed('dimmed', d => !nodeIds.has(d.id));
+      graphLayer.selectAll('.graph-edge').classed('dimmed', d => !edgeIds.has(d.id));
+      graphLayer.selectAll('.edge-label-group').classed('dimmed', d => !edgeIds.has(d.id));
+    }
+
+    // Nudge highlighted link labels to the nearest spot clear of nodes and other labels.
+    function placeFocusLabels() {
+      const toBox = (b, x, y) => ({ x0: b.x + x, y0: b.y + y, x1: b.x + b.width + x, y1: b.y + b.height + y });
+      const overlap = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+      const taken = [];
+      graphLayer.selectAll('.graph-node:not(.dimmed)').each(function(d) {
+        d3.select(this).selectAll('circle, rect').each(function() { taken.push(toBox(this.getBBox(), d.x, d.y)); });
+      });
+      graphLayer.selectAll('.edge-label-group:not(.dimmed)').each(function(d) {
+        const size = this.getBBox();
+        const dx = d.target.x - d.source.x, dy = d.target.y - d.source.y;
+        const len = Math.hypot(dx, dy) || 1;
+        let best = null;
+        for (const along of [0, -0.12, 0.12, -0.24, 0.24]) {
+          for (const side of [0, -18, 18, -36, 36, -54, 54, -72, 72]) {
+            const ox = along * dx - side * dy / len, oy = along * dy + side * dx / len;
+            const box = toBox(size, (d.source.x + d.target.x) / 2 + ox, (d.source.y + d.target.y) / 2 + oy);
+            const cost = taken.reduce((sum, t) => sum + overlap(box, t), 0) * 10 + Math.hypot(ox, oy);
+            if (!best || cost < best.cost) best = { cost, ox, oy, box };
+          }
+        }
+        d.labelDx = best.ox;
+        d.labelDy = best.oy;
+        taken.push(best.box);
+      });
+    }
+
+    // Settle the layout, then frame every highlighted node in the visible graph area.
+    function fitFocusSequence() {
+      if (!state.focusSequence || state.activeTab !== 'graph' || !svgRoot || !svgZoom || !simulation) return;
+      // Pull separate clusters together so the framed view stays readable.
+      const box = svgRoot.node().getBoundingClientRect();
+      simulation
+        .force('charge', d3.forceManyBody().strength(-900).distanceMax(600))
+        .force('x', d3.forceX(graphLayoutWidth / 2).strength(0.05))
+        .force('y', d3.forceY(box.height / 2).strength(0.11))
+        .alpha(1)
+        .stop();
+      simulation.force('link').distance(210);
+      simulation.tick(300);
+      placeFocusLabels();
+      simulation.on('tick')();
+
+      const nodes = graphLayer.selectAll('.graph-node:not(.dimmed)').data();
+      if (!nodes.length) return;
+      const [x0, x1] = d3.extent(nodes, d => d.x);
+      const [y0, y1] = d3.extent(nodes, d => d.y);
+      const padX = 110, padY = 60; // room for node labels
+      const width = Math.max(getGraphTargetWidth(), 400);
+      const height = box.height;
+      const [minScale] = svgZoom.scaleExtent();
+      const k = Math.max(minScale, Math.min(1, (width - 2 * padX) / ((x1 - x0) || 1), (height - 2 * padY) / ((y1 - y0) || 1)));
+      graphViewWidth = width;
+
+      const target = d3.zoomIdentity
+        .translate(width / 2 - k * (x0 + x1) / 2, height / 2 - k * (y0 + y1) / 2)
+        .scale(k);
+      const done = () => { if (pendingGraphTransform === target) pendingGraphTransform = null; };
+      pendingGraphTransform = target;
+      svgRoot.transition().duration(450).call(svgZoom.transform, target).on('end interrupt cancel', done);
     }
 
     function clearHighlight() {
@@ -1097,6 +1199,7 @@
                   </div>
                   <div class="text-sm font-bold">↔ ${escapeHtml(other)}</div>
                   <div class="text-sm text-sec">${escapeHtml(e.label)}</div>
+                  <div class="font-mono text-xs font-semibold text-mut">Reports: ${escapeHtml((e.reports || []).join(', '))}</div>
                 </div>
               `;
             }).join('') : `<p class="prose-secondary italic">No direct connections in the current view.</p>`}
@@ -1271,6 +1374,7 @@
       const btnA18 = document.getElementById('btnJumpA18');
       if (btnA18) {
         btnA18.addEventListener('click', () => {
+          state.focusSequence = null;
           state.threadFilter = 'detroit';
           document.getElementById('threadSelect').value = 'detroit';
           switchCenterTab('graph');
@@ -1368,7 +1472,9 @@
           loaded++;
         }
         state.nodes=buildNodes(state.edges,state.aliases);
+        state.focusSequence = null;
         state.verifiedChecklist.clear();
+        saveVerifiedChecklist();
         document.getElementById('uploadModal').classList.add('hidden');
         renderAll();
         showToast(loaded?`Loaded ${loaded} file(s): ${state.reports.length} reports, ${state.edges.length} links, ${state.aliases.length} identities, ${state.timeline.length} events, ${state.findings.length} findings.`:'No files selected.');
@@ -1394,6 +1500,7 @@
       });
 
       document.getElementById('threadSelect').addEventListener('change', (e) => {
+        state.focusSequence = null;
         state.threadFilter = e.target.value;
         renderAll();
       });
@@ -1468,7 +1575,9 @@
         state.aliases = structuredClone(BUILTIN_ALIASES);
         state.timeline = structuredClone(BUILTIN_TIMELINE);
         state.findings = structuredClone(BUILTIN_FINDINGS);
+        state.focusSequence = null;
         state.verifiedChecklist.clear();
+        saveVerifiedChecklist();
         modal.classList.add('hidden');
         renderAll();
         showToast('Restored built-in CSCI 626 dataset.');
